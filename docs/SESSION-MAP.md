@@ -58,6 +58,8 @@ The same mistake existed in `cancelPendingRouting` (used by intervene / requeue)
 
 **Code:** `src/lib/routing-engine.ts` (`startRouting`, `cancelPendingRouting`)
 
+**Follow-up hardening for the verification gate:** when encoding final tests as `npm run verify`, `force_fast` could still land on `needs_attention` if every eligible contributor was already `pending`/`accepted`. Demo controls `force_match` / `force_fast` were updated to ignore the busy-check so those scenarios stay deterministic (random routing still prefers free contributors).
+
 ---
 
 ## 3. Final testing and verification
