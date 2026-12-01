@@ -80,18 +80,19 @@ function chooseContributor(
     return { outcome: "no_match", contributorId: null };
   }
 
-  const free = eligibleIds.filter((id) => !contributorIsBusy(id));
-  if (free.length === 0) {
+  // Demo force_* match controls are deterministic: ignore busy-check so
+  // "Force match / Force fast" always return a match when anyone is eligible.
+  // Random routing still prefers contributors without pending/accepted work.
+  const pool =
+    scenario === "force_match" || scenario === "force_fast"
+      ? eligibleIds
+      : eligibleIds.filter((id) => !contributorIsBusy(id));
+
+  if (pool.length === 0) {
     return { outcome: "no_match", contributorId: null };
   }
 
-  if (scenario === "force_match" || scenario === "force_fast" || scenario === "random") {
-    const pick = free[Math.floor(Math.random() * free.length)];
-    return { outcome: "match", contributorId: pick };
-  }
-
-  // force_hang never chooses; handled elsewhere
-  const pick = free[Math.floor(Math.random() * free.length)];
+  const pick = pool[Math.floor(Math.random() * pool.length)];
   return { outcome: "match", contributorId: pick };
 }
 

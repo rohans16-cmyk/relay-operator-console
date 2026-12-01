@@ -111,6 +111,17 @@ src/
 DECISIONS.md           # Assumptions, tradeoffs, omissions
 ```
 
+## Agent session map
+
+The required session map (initial planning, most important correction, final verification) is documented in [`docs/SESSION-MAP.md`](./docs/SESSION-MAP.md).
+
+Reproduce the final verification gate:
+
+```bash
+npm run dev   # terminal 1
+npm run verify  # terminal 2
+```
+
 ## Intentional omissions
 
 An incomplete but coherent product was preferred over a large fragile one. Left out on purpose:
