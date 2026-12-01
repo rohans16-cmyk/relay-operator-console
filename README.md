@@ -1,17 +1,77 @@
 # Relay — Operator Task Routing Console
 
-A small full-stack system for assigning expertise-matched tasks to contributors. An automatic routing engine proposes assignees in the background; an operator monitors state, intervenes while routing is pending, and recovers work after declines or failures.
+Relay helps coordinate work across people and automation. Research and operations teams often need contributors with specific knowledge; doing that well means routing tasks automatically while giving operators the context and control to handle cases that do not go as planned.
 
-> Product name in this repo is **Relay**. It is an exercise implementation and is not affiliated with any employer brand.
+This repository is a small **full-stack system that assigns tasks to people who work on them**, with a simulated routing engine and an operator console you can run locally and interact with in the browser.
 
-## Quick start
+## The challenge
+
+Each task requires an area of expertise. Each contributor has one or more areas of expertise. An automatic routing engine tries to make assignments, while an operator monitors the system and intervenes when necessary.
+
+### What the operator can do
+
+- **See tasks** with their time since created, contributors, and the current state of the operation
+- **Create a task** and submit it for assignment
+- **Intervene** in an assignment whenever they want
+- **Recover** a task from an assignment that failed or was declined
+- **Inspect history** to understand what happened
+- Work against a **seeded** set of tasks and contributors (finance, healthcare, data analysis, operations, legal)
+
+### Constraints
+
+- Each task can have **at most one active assignee**
+- Once a contributor **accepts** an assignment, routing for that task is complete
+
+## How routing behaves
+
+Submitting a task starts a routing request in the background. The engine receives the task and the contributors whose areas of expertise match it.
+
+| Behavior | Implementation |
+| --- | --- |
+| Latency | A routing request normally takes **5–20 seconds** to return |
+| Outcome | When it returns, it selects one eligible contributor **or** reports that no match was found |
+| Hang rate | **~20%** of random routing requests **never return** — no error, no “stuck” announcement; they simply remain unresolved |
+| Operator visibility | The operator **cannot know** whether a particular pending request is slow or will never return |
+| Matching | Simple expertise intersection + busy-check + random pick among free matches (recommendation sophistication is not the focus) |
+| Demo controls | Scenarios such as `force_fast`, `force_match`, `force_no_match`, and `force_hang` make behavior easy to test |
+
+Several tasks may be routed around the same time. An operator may intervene while routing is still pending, and the application may be refreshed or restarted while work is active.
+
+### Visible product decisions for those situations
+
+1. **Intervene while routing is pending** — the outstanding request is marked `superseded`. If it returns later, the result is **ignored** and recorded in history (`routing_late_ignored`).
+2. **Concurrent routing** — supported; each task has its own request lifecycle; the UI polls every 2 seconds.
+3. **Refresh / restart** — SQLite is the source of truth. Pending non-hang requests store `resolve_at` and resume after process restart. Hang requests stay pending until the operator intervenes or marks them unresolved.
+4. **Unresolved routing** — operators can wait, manually assign, re-queue, or use **Mark routing unresolved** as an explicit judgment call (there is no silent auto-timeout that pretends the engine reported failure).
+
+## Use cases covered
+
+| Use case | How to try it in the UI |
+| --- | --- |
+| **Routine assignment** | Create a task with **Force fast match** → wait for assignee → **Simulate accept** |
+| **Unresolved routing** | Create with **Force hang forever**, or open the seeded hanging clinic task |
+| **Human intervention** | While status is `routing`, **Assign manually** (pending routing is superseded) |
+| **Recovery** | Open the seeded declined finance task, or **Simulate decline/fail** then **Re-queue** / assign manually |
+
+These situations describe the operating environment. The implementation makes deliberate product and technical choices (documented below and in `DECISIONS.md`) rather than claiming production completeness.
+
+## Run it (interactive)
+
+### Requirements
+
+- Node.js 20+ recommended
+- npm
+
+### Start the console
 
 ```bash
+git clone https://github.com/rohans16-cmyk/relay-operator-console.git
+cd relay-operator-console
 npm install
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000).
+Open **[http://localhost:3000](http://localhost:3000)**.
 
 Reset seeded data:
 
@@ -20,71 +80,54 @@ npm run reset-db
 npm run dev
 ```
 
-Stack: **Next.js (App Router) + TypeScript + SQLite (`better-sqlite3`) + Tailwind**. Persistence lives in `data/task-router.db`.
+### Stack
 
-## What you can do
+- **Next.js** (App Router) + TypeScript
+- **SQLite** via `better-sqlite3` (`data/task-router.db`)
+- **Tailwind CSS** for the operator UI
 
-- See tasks with **age since created**, expertise, assignee, and operational state
-- **Create a task** and submit it for background routing
-- **Intervene** with a manual assignment while routing is still pending
-- **Recover** after decline / failure / no-match by re-queueing or assigning manually
-- Inspect **event history** and routing-request records for a task
-- Use **demo scenario controls** (`force_hang`, `force_fast`, etc.) to demonstrate non-happy paths reliably
+Local persistence is intentional: you can restart the server, refresh the browser, and keep task/routing history.
 
 ## Task states
 
 | State | Meaning |
 | --- | --- |
 | `routing` | Waiting on a routing request (may be slow or stuck) |
-| `awaiting_acceptance` | One active pending assignee; contributor has not accepted yet |
-| `assigned` | Contributor accepted; routing is complete for this task |
+| `awaiting_acceptance` | One active pending assignee; not accepted yet |
+| `assigned` | Contributor accepted; routing complete for this task |
 | `needs_attention` | No match, declined, failed, or operator marked routing unresolved |
 
-Constraint: **at most one active assignee** per task. Acceptance finishes routing for that task.
+## Project layout
 
-## Routing engine simulation
-
-Submitting / re-queueing starts a background routing request:
-
-- Normal latency: **5–20 seconds**
-- **20%** of `random` requests **never return** (no error callback)
-- Matching rule: contributors whose expertise includes the task area and who are not already on a `pending`/`accepted` assignment; pick randomly among free matches
-- Demo scenarios: `force_match`, `force_no_match`, `force_hang`, `force_fast`
-
-Important persistence choice: each request stores `will_hang` and `resolve_at` in SQLite. After a process restart, non-hanging requests resume (or resolve immediately if due). Hanging requests stay pending forever until the operator intervenes or marks them unresolved.
-
-## Concurrent / restart behavior (visible choices)
-
-1. **Intervene while routing is pending**  
-   Pending routing is marked `superseded`. If that request later “returns,” the result is **ignored** and recorded in history as `routing_late_ignored`.
-
-2. **Several tasks routing at once**  
-   Supported. Each task owns its own request timers; the UI polls every 2s.
-
-3. **Refresh / restart while work is active**  
-   UI state is ephemeral; **DB state is source of truth**. Server bootstrap re-attaches timers for pending non-hang requests.
-
-4. **Unresolved routing**  
-   Operators cannot distinguish slow vs hung from the pending state alone. They can wait, intervene, re-queue, or use **Mark routing unresolved** as an explicit judgment call (moves task to `needs_attention`).
-
-## Seed data
-
-Eight contributors across finance, healthcare, data analysis, operations, and legal. Four seeded tasks cover:
-
-- declined assignment needing recovery
-- unresolved / hanging routing on a live task
-- awaiting acceptance
-- accepted / complete
+```
+src/
+  app/                 # UI shell + API routes
+  components/          # Operator console
+  lib/
+    db.ts              # SQLite schema, seed data
+    routing-engine.ts  # Simulated engine + restart bootstrap
+    tasks.ts           # Operator actions
+    types.ts           # Domain types
+DECISIONS.md           # Assumptions, tradeoffs, omissions
+```
 
 ## Intentional omissions
 
-- No auth / multi-operator presence
-- No real contributor client app (accept/decline/fail are operator-facing simulations)
-- No sophisticated ranking / load balancing beyond busy-check + random pick
-- No websockets (polling is enough for the exercise)
-- No production deployment, observability stack, or SLA policy automation
-- No public remote repository naming the exercise sponsor
+An incomplete but coherent product was preferred over a large fragile one. Left out on purpose:
 
-## Design notes
+- Authentication / multi-operator presence
+- A real contributor-facing client (accept / decline / fail are simulated in the operator UI)
+- Sophisticated ranking or load-balancing beyond busy-check + random eligible pick
+- WebSockets (2s polling is enough for the demo)
+- Production deployment, observability stack, or automated SLA failure policies
 
-See `DECISIONS.md` for assumptions, tradeoffs, and architecture rationale.
+## What I would work on next
+
+1. Contributor-facing accept/decline surface with timeouts
+2. Operator SLA *suggestions* that still avoid silent auto-fail of hung requests
+3. Stronger DB transaction locking around concurrent assignment races
+4. Streaming updates and richer filters (priority, stalled-only)
+
+## License
+
+Private exercise / portfolio code unless otherwise noted. Not affiliated with any employer brand.
