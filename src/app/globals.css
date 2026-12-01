@@ -3,19 +3,106 @@
 @tailwind utilities;
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --bg: #e8eef4;
+  --bg-elevated: #f7fafc;
+  --ink: #132033;
+  --muted: #5b6b7c;
+  --line: #c9d5e2;
+  --accent: #0f6e56;
+  --accent-soft: #d7f0e7;
+  --warn: #9a3412;
+  --warn-soft: #ffedd5;
+  --routing: #1d4ed8;
+  --routing-soft: #dbeafe;
+  --ok: #166534;
+  --ok-soft: #dcfce7;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  min-height: 100%;
 }
 
 body {
-  color: var(--foreground);
-  background: var(--background);
-  font-family: Arial, Helvetica, sans-serif;
+  color: var(--ink);
+  background:
+    radial-gradient(1200px 500px at 10% -10%, #dbe7f3 0%, transparent 55%),
+    radial-gradient(900px 400px at 90% 0%, #d9efe6 0%, transparent 50%),
+    linear-gradient(180deg, #eef3f8 0%, var(--bg) 40%, #e4ebf2 100%);
+  font-family: var(--font-sans), system-ui, sans-serif;
+}
+
+.mono {
+  font-family: var(--font-mono), ui-monospace, monospace;
+}
+
+.panel {
+  background: color-mix(in srgb, var(--bg-elevated) 92%, white);
+  border: 1px solid var(--line);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.7) inset;
+}
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  border-radius: 999px;
+  padding: 0.15rem 0.55rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.status-routing {
+  color: var(--routing);
+  background: var(--routing-soft);
+}
+
+.status-awaiting_acceptance {
+  color: #92400e;
+  background: #fef3c7;
+}
+
+.status-assigned {
+  color: var(--ok);
+  background: var(--ok-soft);
+}
+
+.status-needs_attention {
+  color: var(--warn);
+  background: var(--warn-soft);
+}
+
+.pulse-dot {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 999px;
+  background: currentColor;
+  animation: pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: scale(0.85);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.task-row:hover {
+  background: rgba(15, 110, 86, 0.04);
+}
+
+.task-row.active {
+  background: rgba(15, 110, 86, 0.08);
+  outline: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line));
 }
